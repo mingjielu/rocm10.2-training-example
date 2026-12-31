@@ -63,3 +63,10 @@ MATH 表示模型其余部分维持 BF16，SDPA 内部把已有 Q/K/V 扩展为 
 
 注意力路径会影响具体输出，但两端都切换到 MATH 后，跨平台更新方向仍然接近正交。该实验没有独立隔离 LoRA、GEMM、归一化或其他舍入点，不能据此锁定单一算子。
 
+
+## update
+更新完整e2e 50step训练
+1. 算法介绍：pdmd 在每6个step更新一次student，loss=teacher-critic。其余5个step只更新critic。critic初始化由teacher+lora初始化获得。所以每6step loss急剧变小，误差被放大。
+2. 从图中能看到，只对比每6step，NV/AMD两平台 fp32基本保持一致，可以合理作为参考依据。bf16都和fp32有偏差，但两平台上没有统计意义的优劣之分，可以认为是随机舍入误差的放大。
+3. student和critic模型结构一致，每6step和其他5step也都调用同样的算子，其他5step bf16也几乎没有精度误差（参考前10step图例）。也能佐证bf16算子本身没有不合理的精度问题。本质还是teacher和critic接近，相减后导致误差相对值变大，绝对值仍然是可接受水平。
+4. 从算法本身来看，随着训练进行，teacher和critic差异拉大，每6step的loss也随之变大(30step后)，梯度误差也相对变小。理论上训练后期这个现象会得到缓解。
